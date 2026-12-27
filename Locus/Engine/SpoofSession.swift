@@ -68,6 +68,17 @@ enum SpoofStatus: Equatable {
     }
 }
 
+struct ReplayState: Equatable {
+    var routeName: String
+    var progress: Double
+}
+
+/// Asks the map to center on one point, or to display a track.
+struct MapRequest: Equatable {
+    let id = UUID()
+    var points: [RoutePoint]
+}
+
 @MainActor
 final class SpoofSession: ObservableObject {
     @Published var status: SpoofStatus = .idle
@@ -81,6 +92,18 @@ final class SpoofSession: ObservableObject {
 
     @Published var favorites: [SavedPlace] = []
     @Published var recents: [SavedPlace] = []
+
+    @Published private(set) var replay: ReplayState?
+    @Published var mapRequest: MapRequest?
+    /// Title of the searched place under the pin, so starring keeps it.
+    var pinNameHint: (name: String, coordinate: CLLocationCoordinate2D)?
+
+    func pinName(for coordinate: CLLocationCoordinate2D) -> String? {
+        guard let hint = pinNameHint,
+              hint.coordinate.latitude == coordinate.latitude,
+              hint.coordinate.longitude == coordinate.longitude else { return nil }
+        return hint.name
+    }
 
     private var resendTimer: Timer?
     private var healthTimer: Timer?
@@ -109,13 +132,13 @@ final class SpoofSession: ObservableObject {
             lastError = "Import an RPPairing file in Settings first."
             return
         }
+        cancelRoute()
         pin = coordinate
         apply(coordinate, pairing: pairing, markRecent: true)
     }
 
     func stop(pairing: PairingStore) {
-        routeTask?.cancel()
-        routeTask = nil
+        cancelRoute()
         stopJoystick()
         stopResend()
         stopHealth()
@@ -157,6 +180,7 @@ final class SpoofSession: ObservableObject {
             lastError = "Drop a pin or teleport somewhere before using the joystick."
             return
         }
+        cancelRoute()
         if simulated == nil {
             apply(start, pairing: pairing, markRecent: false)
         }
@@ -182,15 +206,15 @@ final class SpoofSession: ObservableObject {
 
     func followRoute(_ coordinates: [CLLocationCoordinate2D], pairing: PairingStore) {
         guard pairing.hasPairingFile, coordinates.count >= 2 else { return }
-        routeTask?.cancel()
+        cancelRoute()
         stopJoystick()
         let mode = travelMode
         routeTask = Task { [weak self] in
             guard let self else { return }
             var previous = coordinates[0]
-            await MainActor.run {
-                self.apply(previous, pairing: pairing, markRecent: true)
-            }
+            // A Stop can land before the task first runs.
+            if Task.isCancelled { return }
+            self.apply(previous, pairing: pairing, markRecent: true)
             for next in coordinates.dropFirst() {
                 if Task.isCancelled { break }
                 let distance = CLLocation(latitude: previous.latitude, longitude: previous.longitude)
@@ -208,13 +232,53 @@ final class SpoofSession: ObservableObject {
                     )
                     let delay = stepMeters / speed
                     try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
-                    await MainActor.run {
-                        self.apply(coord, pairing: pairing, markRecent: false)
-                    }
+                    // Cancelling wakes the sleep early: don't re-apply after Stop.
+                    if Task.isCancelled { return }
+                    self.apply(coord, pairing: pairing, markRecent: false)
                 }
                 previous = next
             }
         }
+    }
+
+    /// Replays a saved route with its recorded timing, through the same `apply` path as `followRoute`.
+    func replayRoute(_ route: SavedRoute, pairing: PairingStore) {
+        guard pairing.hasPairingFile else {
+            lastError = "Importez d’abord un fichier RPPairing dans les réglages."
+            return
+        }
+        let speed = ReplayPlan.fallbackSpeed(for: route, modeSpeed: travelMode.baseSpeed)
+        let steps = ReplayPlan.steps(for: route.segments, fallbackSpeed: speed)
+        guard steps.count >= 2 else {
+            lastError = "Cet itinéraire ne contient pas assez de points pour être rejoué."
+            return
+        }
+        cancelRoute()
+        stopJoystick()
+        replay = ReplayState(routeName: route.name, progress: 0)
+        routeTask = Task { [weak self] in
+            for (index, step) in steps.enumerated() {
+                if step.delay > 0 {
+                    try? await Task.sleep(nanoseconds: UInt64(step.delay * 1_000_000_000))
+                }
+                guard let self, !Task.isCancelled else { return }
+                let coordinate = CLLocationCoordinate2D(latitude: step.latitude, longitude: step.longitude)
+                guard self.apply(coordinate, pairing: pairing, markRecent: index == 0) else {
+                    self.replay = nil
+                    self.lastError = "Rejeu interrompu. \(self.lastError ?? "")"
+                    return
+                }
+                self.replay?.progress = Double(index + 1) / Double(steps.count)
+            }
+            self?.replay = nil
+        }
+    }
+
+    /// Stops following/replaying a route; the current simulated position is held.
+    func cancelRoute() {
+        routeTask?.cancel()
+        routeTask = nil
+        replay = nil
     }
 
     func addFavorite(name: String, coordinate: CLLocationCoordinate2D) {
@@ -287,7 +351,8 @@ final class SpoofSession: ObservableObject {
         return false
     }
 
-    private func apply(_ coordinate: CLLocationCoordinate2D, pairing: PairingStore, markRecent: Bool) {
+    @discardableResult
+    private func apply(_ coordinate: CLLocationCoordinate2D, pairing: PairingStore, markRecent: Bool) -> Bool {
         if status == .idle || status.isDropped {
             status = .connecting
         }
@@ -312,6 +377,7 @@ final class SpoofSession: ObservableObject {
             if markRecent {
                 pushRecent(coordinate)
             }
+            return true
         case .failure(let error):
             lastError = error.localizedDescription
             if simulated != nil {
@@ -320,6 +386,7 @@ final class SpoofSession: ObservableObject {
             } else {
                 status = .idle
             }
+            return false
         }
     }
 

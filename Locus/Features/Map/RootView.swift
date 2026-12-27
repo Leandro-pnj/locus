@@ -11,7 +11,7 @@ struct RootView: View {
         // Bottom chrome is a sibling overlay aligned to the bottom — no full-screen
         // Spacer layer that can steal / pass map taps through the tray.
         ZStack(alignment: .bottom) {
-            MapHomeView()
+            MapHomeView(showLibrary: $showPlaces)
 
             BottomControlsView(
                 showSettings: $showSettings,
@@ -24,7 +24,7 @@ struct RootView: View {
             SettingsView()
         }
         .sheet(isPresented: $showPlaces) {
-            PlacesView()
+            LibrarySheet()
         }
         .alert("Locus", isPresented: Binding(
             get: { session.lastError != nil },

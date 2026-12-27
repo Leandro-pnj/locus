@@ -4,6 +4,8 @@ import SwiftUI
 struct MapHomeView: View {
     @EnvironmentObject private var session: SpoofSession
     @EnvironmentObject private var pairing: PairingStore
+    @EnvironmentObject private var recorder: LocationRecorder
+    @Binding var showLibrary: Bool
 
     @StateObject private var search = PlaceSearchCompleter()
     @State private var position: MapCameraPosition = .userLocation(fallback: .automatic)
@@ -20,8 +22,6 @@ struct MapHomeView: View {
     @State private var pinSelected = false
     @State private var isDraggingPin = false
     @State private var suppressNextMapTap = false
-    /// Set when the pin comes from search / a named place so starring keeps the title.
-    @State private var pinPlaceName: String?
 
     private var mapStyle: MapStyle {
         switch session.mapStyleIndex {
@@ -98,6 +98,10 @@ struct MapHomeView: View {
                         MapPolyline(coordinates: routeCoords)
                             .stroke(LocusTheme.accent, lineWidth: 5)
                     }
+                    ForEach(Array(recorder.core.segments.enumerated()), id: \.offset) { item in
+                        MapPolyline(coordinates: item.element.map(\.coordinate))
+                            .stroke(LocusTheme.statusBad, lineWidth: 4)
+                    }
                     if drawnPath.count > 1 {
                         MapPolyline(coordinates: drawnPath)
                             .stroke(LocusTheme.accentSecondary, style: StrokeStyle(lineWidth: 4, dash: [6, 4]))
@@ -121,6 +125,9 @@ struct MapHomeView: View {
         }
         .onChange(of: session.pin?.latitude) { _, newValue in
             if newValue == nil { pinSelected = false }
+        }
+        .onChange(of: session.mapRequest) { _, request in
+            if let request { show(request) }
         }
         .onReceive(NotificationCenter.default.publisher(for: .locusImportGPX)) { note in
             guard let url = note.object as? URL else { return }
@@ -156,7 +163,7 @@ struct MapHomeView: View {
             drawnPath.append(coord)
         } else {
             session.pin = coord
-            pinPlaceName = nil
+            session.pinNameHint = nil
             pinSelected = false
         }
     }
@@ -164,6 +171,8 @@ struct MapHomeView: View {
     private var topChrome: some View {
         VStack(spacing: 10) {
             StatusBarView()
+            RecordingBanner()
+            ReplayBanner()
 
             searchBar
 
@@ -261,14 +270,29 @@ struct MapHomeView: View {
             }
             .foregroundStyle(drawMode ? LocusTheme.accentSecondary : .primary)
 
-            if session.pin != nil {
-                chromeIconButton("star.circle") {
+            // Tap opens the library; touch and hold keeps the old one-tap save.
+            Menu {
+                Button {
                     if let pin = session.pin {
-                        let name = session.suggestedFavoriteName(for: pin, fallback: pinPlaceName)
+                        let name = session.suggestedFavoriteName(for: pin, fallback: session.pinName(for: pin))
                         session.addFavorite(name: name, coordinate: pin)
                     }
+                } label: {
+                    Label("Ajouter l’épingle aux favoris", systemImage: "star.fill")
                 }
+                .disabled(session.pin == nil)
+            } label: {
+                Image(systemName: "star.circle")
+                    .font(.body.weight(.semibold))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            } primaryAction: {
+                searchFocused = false
+                showLibrary = true
             }
+            .foregroundStyle(.primary)
+            .tint(.primary)
+            .accessibilityLabel("Favoris et itinéraires")
         }
         .padding(6)
         .locusGlass(.clear, in: Capsule())
@@ -342,7 +366,7 @@ struct MapHomeView: View {
                 let title = item.name ?? completion.title
                 await MainActor.run {
                     session.pin = coord
-                    pinPlaceName = title
+                    session.pinNameHint = (title, coord)
                     position = .region(MKCoordinateRegion(center: coord, latitudinalMeters: 1200, longitudinalMeters: 1200))
                     searchText = ""
                     search.query = ""
@@ -352,6 +376,20 @@ struct MapHomeView: View {
                 }
             }
         }
+    }
+
+    private func show(_ request: MapRequest) {
+        let coords = request.points.map(\.coordinate)
+        guard let first = coords.first else { return }
+        if coords.count == 1 {
+            position = .region(MKCoordinateRegion(center: first, latitudinalMeters: 900, longitudinalMeters: 900))
+        } else {
+            // Same slot as a built or imported route, so Follow / Export keep working.
+            routeCoords = coords
+            let rect = MKPolyline(coordinates: coords, count: coords.count).boundingMapRect
+            position = .rect(rect.insetBy(dx: -rect.width * 0.2 - 500, dy: -rect.height * 0.2 - 500))
+        }
+        session.mapRequest = nil
     }
 
     private func buildRoadRoute() {
@@ -412,8 +450,10 @@ struct MapHomeView: View {
             try gpx.data(using: .utf8)?.write(to: url)
             let av = UIActivityViewController(activityItems: [url], applicationActivities: nil)
             if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-               let root = scene.keyWindow?.rootViewController {
-                root.present(av, animated: true)
+               var presenter = scene.keyWindow?.rootViewController {
+                while let next = presenter.presentedViewController { presenter = next }
+                av.popoverPresentationController?.sourceView = presenter.view
+                presenter.present(av, animated: true)
             }
         } catch {
             session.lastError = error.localizedDescription

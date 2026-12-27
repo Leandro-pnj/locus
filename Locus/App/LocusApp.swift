@@ -2,13 +2,23 @@ import SwiftUI
 
 @main
 struct LocusApp: App {
-    @StateObject private var session = SpoofSession()
+    @StateObject private var session: SpoofSession
+    @StateObject private var library: RouteLibrary
+    @StateObject private var recorder: LocationRecorder
     @StateObject private var pairing = PairingStore()
     @AppStorage(SetupGate.defaultsKey) private var setupComplete = false
 
     /// Map when setup finished, or when already paired outside this walkthrough.
     private var showMap: Bool {
         setupComplete || (pairing.hasPairingFile && !SetupGate.isInProgress)
+    }
+
+    init() {
+        let session = SpoofSession()
+        let library = RouteLibrary()
+        _session = StateObject(wrappedValue: session)
+        _library = StateObject(wrappedValue: library)
+        _recorder = StateObject(wrappedValue: LocationRecorder(library: library, session: session))
     }
 
     var body: some Scene {
@@ -25,6 +35,8 @@ struct LocusApp: App {
             }
             .environmentObject(session)
             .environmentObject(pairing)
+            .environmentObject(library)
+            .environmentObject(recorder)
             .preferredColorScheme(.dark)
             .onOpenURL { url in
                 handleIncoming(url)

@@ -17,6 +17,7 @@ Free and open-source iPhone location teleport. Tap the map, search a place, or d
 - Draw a path or import / export GPX
 - Background keep-alive + live status bar + drop alerts
 - Favorites & recents
+- Route library: record your real GPS track (pause / resume), replay it, import / export GPX
 - First-run setup walkthrough
 - Fully on-device — no analytics, nothing uploaded
 
