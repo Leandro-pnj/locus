@@ -4,6 +4,10 @@ on:
   push:
     branches: [main, calculatrice]
 
+concurrency:
+  group: calculator-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   core:
     runs-on: ubuntu-24.04

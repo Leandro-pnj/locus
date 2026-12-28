@@ -4,6 +4,10 @@ on:
   push:
     branches: [calculatrice]
 
+concurrency:
+  group: calculator-ui-tests-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
