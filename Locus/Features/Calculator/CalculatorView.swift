@@ -24,7 +24,7 @@ struct CalculatorView: View {
     /// Called once the ordinary result of the reveal sequence has been shown.
     var onReveal: () -> Void
 
-    @AppStorage("calculator.mode") private var mode = CalcMode.standard
+    @State private var mode = CalcMode.standard
     @State private var showHistory = false
     @State private var second = false
     @State private var hyperbolic = false
