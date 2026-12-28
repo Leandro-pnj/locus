@@ -4,6 +4,7 @@ import NetworkExtension
 struct RootView: View {
     @EnvironmentObject private var session: SpoofSession
     @EnvironmentObject private var pairing: PairingStore
+    @Environment(\.isLocusVisible) private var isLocusVisible
     @State private var showSettings = false
     @State private var showPlaces = false
 
@@ -27,7 +28,8 @@ struct RootView: View {
             LibrarySheet()
         }
         .alert("Locus", isPresented: Binding(
-            get: { session.lastError != nil },
+            // Not over the calculator: it waits until Locus is shown again.
+            get: { isLocusVisible && session.lastError != nil },
             set: { if !$0 { session.lastError = nil } }
         )) {
             Button("OK", role: .cancel) { session.lastError = nil }
@@ -160,6 +162,7 @@ struct BottomControlsView: View {
     @EnvironmentObject private var pairing: PairingStore
     @Binding var showSettings: Bool
     @Binding var showPlaces: Bool
+    @Environment(\.returnToCalculator) private var returnToCalculator
 
     private let trayShape = RoundedRectangle(cornerRadius: 28, style: .continuous)
 
@@ -191,6 +194,9 @@ struct BottomControlsView: View {
                     .buttonStyle(.plain)
                 }
                 Spacer(minLength: 0)
+                if let returnToCalculator {
+                    CalculatorReturnButton(action: returnToCalculator)
+                }
             }
 
             HStack(spacing: 10) {

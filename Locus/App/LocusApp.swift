@@ -2,16 +2,12 @@ import SwiftUI
 
 @main
 struct LocusApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var session: SpoofSession
     @StateObject private var library: RouteLibrary
     @StateObject private var recorder: LocationRecorder
     @StateObject private var pairing = PairingStore()
-    @AppStorage(SetupGate.defaultsKey) private var setupComplete = false
-
-    /// Map when setup finished, or when already paired outside this walkthrough.
-    private var showMap: Bool {
-        setupComplete || (pairing.hasPairingFile && !SetupGate.isInProgress)
-    }
+    @State private var pendingGPX: URL?
 
     init() {
         let session = SpoofSession()
@@ -23,30 +19,14 @@ struct LocusApp: App {
 
     var body: some Scene {
         WindowGroup {
-            Group {
-                if showMap {
-                    RootView()
-                } else {
-                    SetupFlowView(initialStep: SetupGate.initialStep(hasPairingFile: pairing.hasPairingFile)) {
-                        SetupGate.markComplete()
-                        setupComplete = true
-                    }
+            AppShellView(pendingGPX: $pendingGPX)
+                .environmentObject(session)
+                .environmentObject(pairing)
+                .environmentObject(library)
+                .environmentObject(recorder)
+                .onOpenURL { url in
+                    handleIncoming(url)
                 }
-            }
-            .environmentObject(session)
-            .environmentObject(pairing)
-            .environmentObject(library)
-            .environmentObject(recorder)
-            .preferredColorScheme(.dark)
-            .onOpenURL { url in
-                handleIncoming(url)
-            }
-            .onAppear {
-                if !setupComplete, pairing.hasPairingFile, !SetupGate.isInProgress {
-                    SetupGate.markComplete()
-                    setupComplete = true
-                }
-            }
         }
     }
 
@@ -55,7 +35,7 @@ struct LocusApp: App {
         if ["plist", "mobiledevicepairing", "mobiledevicepair"].contains(ext) {
             try? pairing.importPairing(from: url)
         } else if ext == "gpx" {
-            NotificationCenter.default.post(name: .locusImportGPX, object: url)
+            pendingGPX = url
         }
     }
 }
