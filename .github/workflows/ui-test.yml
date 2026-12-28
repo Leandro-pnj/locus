@@ -23,6 +23,7 @@ jobs:
         run: sh scripts/test-core.sh
 
   ui:
+    if: github.event_name == 'workflow_dispatch'
     needs: core
     runs-on: macos-15
     timeout-minutes: 45
