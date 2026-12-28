@@ -5,7 +5,19 @@ on:
     branches: [main, calculatrice]
 
 jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.0"
+      - name: Run platform-independent tests
+        run: sh scripts/test-core.sh
+
   build:
+    needs: core
     runs-on: macos-26-intel
     timeout-minutes: 45
     env:
@@ -17,9 +29,6 @@ jobs:
         run: |
           xcodebuild -version
           echo "05e6f58f082ee9f866a60763debe9b016e003005d424ac227b8d459686a2b575  Vendor/idevice/libidevice_ffi.a" | shasum -a 256 -c -
-
-      - name: Core unit tests
-        run: sh scripts/test-core.sh
 
       - name: Generate Xcode project
         run: |
