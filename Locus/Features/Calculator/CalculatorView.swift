@@ -8,6 +8,15 @@ enum CalcMode: String, CaseIterable, Identifiable {
     case notes = "Notes"
 
     var id: String { rawValue }
+
+    var symbol: String {
+        switch self {
+        case .standard: return "plus.forwardslash.minus"
+        case .scientific: return "function"
+        case .convert: return "arrow.left.arrow.right"
+        case .notes: return "pencil.and.outline"
+        }
+    }
 }
 
 struct CalculatorView: View {
@@ -24,12 +33,12 @@ struct CalculatorView: View {
         GeometryReader { proxy in
             let size = proxy.size
             let landscape = size.width > size.height
-            VStack(spacing: 10) {
+            VStack(spacing: 0) {
                 header
                 content(size: size, landscape: landscape)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
             .frame(maxWidth: landscape ? .infinity : 540, maxHeight: .infinity)
             .frame(maxWidth: .infinity)
         }
@@ -43,26 +52,51 @@ struct CalculatorView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
+        HStack {
             Button {
                 showHistory = true
             } label: {
-                Image(systemName: "list.bullet.rectangle")
-                    .font(.system(size: 17, weight: .semibold))
+                Image(systemName: "list.bullet")
+                    .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(CalcTheme.ink)
-                    .frame(width: 40, height: 32)
-                    .background(CalcTheme.function, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .frame(width: 42, height: 42)
+                    .background(CalcTheme.function.opacity(0.28), in: Circle())
+                    .contentShape(Circle())
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("Historique")
             .accessibilityIdentifier("history-button")
 
-            Picker("Mode", selection: $mode) {
+            Spacer()
+
+            Menu {
                 ForEach(CalcMode.allCases) { option in
-                    Text(option.rawValue).tag(option)
+                    Button {
+                        mode = option
+                    } label: {
+                        HStack {
+                            Label(option.rawValue, systemImage: option.symbol)
+                            if mode == option {
+                                Image(systemName: "checkmark")
+                                    .font(.body.weight(.semibold))
+                            }
+                        }
+                    }
+                    .accessibilityIdentifier("mode-\(option.id.lowercased())")
                 }
+            } label: {
+                Image(systemName: "calculator")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(CalcTheme.ink)
+                    .frame(width: 42, height: 42)
+                    .background(CalcTheme.function.opacity(0.28), in: Circle())
+                    .contentShape(Circle())
             }
-            .pickerStyle(.segmented)
+            .menuStyle(.borderlessButton)
+            .accessibilityLabel("Changer de mode")
+            .accessibilityIdentifier("mode-button")
         }
+        .padding(.top, 2)
     }
 
     @ViewBuilder
@@ -86,7 +120,7 @@ struct CalculatorView: View {
         let width = min(size.width, 540)
         let keypadHeight = min(size.height * (scientific ? 0.43 : 0.6), width * 1.2)
         return VStack(spacing: 10) {
-            CalculatorDisplay(store: store, showsAngle: scientific) { press($0) }
+            CalculatorDisplay(store: store) { press($0) }
             if scientific {
                 scientificKeys
                     .frame(height: min(size.height * 0.24, 200))
@@ -98,7 +132,7 @@ struct CalculatorView: View {
 
     private var landscapeCalculator: some View {
         VStack(spacing: 8) {
-            CalculatorDisplay(store: store, showsAngle: true, compact: true) { press($0) }
+            CalculatorDisplay(store: store, compact: true) { press($0) }
                 .frame(maxHeight: 96)
             HStack(spacing: 10) {
                 scientificKeys
@@ -132,69 +166,40 @@ struct CalculatorView: View {
 
 struct CalculatorDisplay: View {
     @ObservedObject var store: CalculatorStore
-    var showsAngle: Bool
     var compact = false
     var press: (CalcKey) -> Void
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
-            VStack(alignment: .trailing, spacing: 4) {
-                Spacer(minLength: 0)
-                Text(store.model.secondaryText.isEmpty ? " " : store.model.secondaryText)
-                    .font(.system(size: compact ? 16 : 22, design: .rounded))
-                    .foregroundStyle(CalcTheme.muted)
-                    .lineLimit(1)
-                    .truncationMode(.head)
-                    .accessibilityIdentifier("display-secondary")
-                Text(store.model.primaryText)
-                    .font(.system(size: compact ? 36 : 62, weight: .medium, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(CalcTheme.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.4)
-                    .truncationMode(.head)
-                    .accessibilityIdentifier("display-primary")
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .contentShape(Rectangle())
-            .gesture(swipeToDelete)
-            .contextMenu {
-                Button {
-                    UIPasteboard.general.string = store.model.primaryText
-                } label: {
-                    Label("Copier", systemImage: "doc.on.doc")
-                }
-                Button(action: paste) {
-                    Label("Coller", systemImage: "doc.on.clipboard")
-                }
-            }
-
-            HStack {
-                if showsAngle {
-                    Text(store.model.angle == .degrees ? "Deg" : "Rad")
-                        .font(.system(size: 14, weight: .semibold, design: .rounded))
-                        .foregroundStyle(CalcTheme.muted)
-                }
-                Spacer()
-                Button {
-                    press(.backspace)
-                } label: {
-                    Image(systemName: "delete.left")
-                        .font(.system(size: 22, weight: .medium))
-                        .foregroundStyle(CalcTheme.muted)
-                        .frame(width: 48, height: 32)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in press(.allClear) })
-                .accessibilityLabel("Effacer le dernier chiffre")
-                .accessibilityIdentifier("key-backspace")
-            }
-            Rectangle()
-                .fill(CalcTheme.muted.opacity(0.25))
-                .frame(height: 1)
+            Spacer(minLength: 0)
+            Text(store.model.secondaryText.isEmpty ? " " : store.model.secondaryText)
+                .font(.system(size: compact ? 16 : 22, weight: .regular, design: .default))
+                .foregroundStyle(CalcTheme.muted)
+                .lineLimit(1)
+                .truncationMode(.head)
+                .accessibilityIdentifier("display-secondary")
+            Text(store.model.primaryText)
+                .font(.system(size: compact ? 36 : 62, weight: .light, design: .default))
+                .monospacedDigit()
+                .foregroundStyle(CalcTheme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
+                .truncationMode(.head)
+                .accessibilityIdentifier("display-primary")
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        .contentShape(Rectangle())
+        .gesture(swipeToDelete)
+        .contextMenu {
+            Button {
+                UIPasteboard.general.string = store.model.primaryText
+            } label: {
+                Label("Copier", systemImage: "doc.on.doc")
+            }
+            Button(action: paste) {
+                Label("Coller", systemImage: "doc.on.clipboard")
+            }
+        }
     }
 
     private var swipeToDelete: some Gesture {

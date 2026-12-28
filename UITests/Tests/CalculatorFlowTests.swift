@@ -10,7 +10,14 @@ final class CalculatorFlowTests: XCTestCase {
         app.launchArguments = ["-locus.setupComplete", "<true/>"]
         app.launch()
         XCTAssertTrue(app.buttons["key-1"].waitForExistence(timeout: 20), "the app opens on the calculator")
-        app.segmentedControls.buttons["Standard"].tap()
+        selectMode("standard")
+    }
+
+    private func selectMode(_ mode: String) {
+        app.buttons["mode-button"].tap()
+        let option = app.buttons["mode-\(mode)"]
+        XCTAssertTrue(option.waitForExistence(timeout: 5), "the \(mode) calculator mode is available")
+        option.tap()
     }
 
     private func tap(_ keys: String) {
@@ -82,18 +89,18 @@ final class CalculatorFlowTests: XCTestCase {
         XCTAssertEqual(display, "42")
         capture("02-resultat")
 
-        app.segmentedControls.buttons["Scientifique"].tap()
+        selectMode("scientifique")
         app.buttons["key-clear"].tap()
         tap("9")
         app.buttons["key-sqrt"].tap()
         XCTAssertEqual(app.staticTexts["display-secondary"].label, "3")
         capture("03-scientifique")
 
-        app.segmentedControls.buttons["Convertir"].tap()
+        selectMode("convertir")
         XCTAssertTrue(app.staticTexts["convert-output"].waitForExistence(timeout: 5))
         capture("04-convertir")
 
-        app.segmentedControls.buttons["Notes"].tap()
+        selectMode("notes")
         app.buttons["new-note"].tap()
         let editor = app.textViews["note-editor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
@@ -103,7 +110,7 @@ final class CalculatorFlowTests: XCTestCase {
         capture("07-note")
         app.buttons["OK"].tap()
 
-        app.segmentedControls.buttons["Standard"].tap()
+        selectMode("standard")
         app.buttons["history-button"].tap()
         let entry = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "7 × 6")).firstMatch

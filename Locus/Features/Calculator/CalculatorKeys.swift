@@ -3,13 +3,14 @@ import UIKit
 
 /// The calculator's own palette: mist and petrol, with a persimmon "=".
 enum CalcTheme {
-    static let background = adaptive(light: 0xE9EEF0, dark: 0x0E191E)
-    static let digit = adaptive(light: 0xFFFFFF, dark: 0x1C2A31)
-    static let function = adaptive(light: 0xD3DEE2, dark: 0x2A3D46)
-    static let operation = adaptive(light: 0x1D6C74, dark: 0x2F8E98)
-    static let equals = adaptive(light: 0xD9542C, dark: 0xE8683F)
-    static let ink = adaptive(light: 0x10222A, dark: 0xEAF2F3)
-    static let muted = adaptive(light: 0x5A7078, dark: 0x8FA6AE)
+    // Match the native iPhone Calculator: black canvas, graphite keys and orange operators.
+    static let background = adaptive(light: 0xF2F2F7, dark: 0x000000)
+    static let digit = adaptive(light: 0xD6D6D6, dark: 0x333333)
+    static let function = adaptive(light: 0xA5A5A5, dark: 0x555555)
+    static let operation = adaptive(light: 0xFF9500, dark: 0xFF9F0A)
+    static let equals = operation
+    static let ink = adaptive(light: 0x000000, dark: 0xFFFFFF)
+    static let muted = adaptive(light: 0x6E6E73, dark: 0x8E8E93)
 
     private static func adaptive(light: UInt32, dark: UInt32) -> Color {
         Color(uiColor: UIColor { traits in
@@ -51,16 +52,22 @@ struct KeyButton: View {
     let action: () -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: fontSize > 20 ? 20 : 12, style: .continuous)
         Button(action: action) {
-            Text(spec.label)
-                .font(.system(size: fontSize, weight: .medium, design: .rounded))
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .foregroundStyle(foreground)
-                .background(fill, in: shape)
-                .contentShape(shape)
+            Group {
+                if spec.id == "backspace" {
+                    Image(systemName: "delete.left")
+                        .font(.system(size: fontSize * 0.82, weight: .regular))
+                } else {
+                    Text(spec.label)
+                        .font(.system(size: fontSize, weight: .regular, design: .default))
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .foregroundStyle(foreground)
+            .background(fill, in: Circle())
+            .contentShape(Circle())
         }
         .buttonStyle(KeyPressStyle())
         .accessibilityLabel(spec.spoken)
@@ -100,7 +107,7 @@ struct MainKeypad: View {
     var press: (CalcKey) -> Void
 
     var body: some View {
-        VStack(spacing: 9) {
+        VStack(spacing: 8) {
             row(topRow)
             row([.number(7), .number(8), .number(9), KeySpec("times", "×", .operation(.multiply), .operation, "Multiplier")])
             row([.number(4), .number(5), .number(6), KeySpec("minus", "−", .operation(.subtract), .operation, "Moins")])
@@ -114,8 +121,8 @@ struct MainKeypad: View {
             ? KeySpec("clear", "AC", .allClear, .function, "Tout effacer")
             : KeySpec("clear", "C", .clear, .function, "Effacer")
         return [
+            KeySpec("backspace", "⌫", .backspace, .function, "Effacer le dernier chiffre"),
             clear,
-            KeySpec("paren", "( )", .parentheses, .function, "Parenthèses"),
             KeySpec("percent", "%", .percent, .function, "Pourcentage"),
             KeySpec("divide", "÷", .operation(.divide), .operation, "Diviser"),
         ]
@@ -131,7 +138,7 @@ struct MainKeypad: View {
     }
 
     private func row(_ specs: [KeySpec]) -> some View {
-        HStack(spacing: 9) {
+        HStack(spacing: 8) {
             ForEach(specs) { spec in
                 KeyButton(spec: spec) { press(spec.key) }
             }
