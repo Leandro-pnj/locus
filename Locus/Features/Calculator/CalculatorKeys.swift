@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// The calculator's own palette: mist and petrol, with a persimmon "=".
+/// iOS 26 Calculator-like palette with circular keys and orange operators.
 enum CalcTheme {
     // Match the native iPhone Calculator: black canvas, graphite keys and orange operators.
     static let background = adaptive(light: 0xF2F2F7, dark: 0x000000)

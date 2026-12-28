@@ -18,9 +18,11 @@ jobs:
 
   build:
     needs: core
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 45
     env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
@@ -30,9 +32,12 @@ jobs:
           xcodebuild -version
           echo "05e6f58f082ee9f866a60763debe9b016e003005d424ac227b8d459686a2b575  Vendor/idevice/libidevice_ffi.a" | shasum -a 256 -c -
 
-      - name: Generate Xcode project
+      - name: Install XcodeGen and generate Xcode project
         run: |
-          brew install xcodegen
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install --quiet xcodegen
+          fi
+          xcodegen --version
           xcodegen generate
 
       - name: Build for iPhone (unsigned)
