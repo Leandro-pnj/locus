@@ -7,9 +7,11 @@ on:
 permissions:
   contents: write
 
+# Do not cancel a running test job when a follow-up commit is pushed.
+# The workflow no longer pushes generated project files back to this branch.
 concurrency:
   group: ui-tests-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   ui:
@@ -23,20 +25,12 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Keep the committed Xcode project in sync
-        if: github.ref == 'refs/heads/calculatrice'
-        run: |
-          xcodegen generate
-          git add -A Locus.xcodeproj
-          if ! git diff --cached --quiet; then
-            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -qm "Regenerate Locus.xcodeproj"
-            git push -q origin HEAD:calculatrice
-          fi
+      - name: Generate the simulator test project
+        run: xcodegen generate --spec project-uitest.yml
 
       - name: Boot an iPhone simulator
         run: |
-          xcodegen generate --spec project-uitest.yml
+          xcrun simctl list devices available
           UDID=$(xcrun simctl create uitest "iPhone 17")
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
@@ -44,9 +38,10 @@ jobs:
 
       - name: Build for testing
         run: |
+          set -o pipefail
           xcodebuild -project LocusUITest.xcodeproj -scheme Locus -destination "id=$UDID" \
             -derivedDataPath dd build-for-testing > build.log 2>&1 \
-            || { grep -E "error:" build.log | sort -u | head -40 | sed 's/^/::error::/'; exit 1; }
+            || { grep -E "error:" build.log | sort -u | head -40 | sed 's/^/::error::/'; tail -80 build.log; exit 1; }
 
       - name: Run UI tests
         run: |
@@ -54,38 +49,45 @@ jobs:
           xcrun simctl privacy "$UDID" grant location-always com.chrismack.locus
           xcodebuild -project LocusUITest.xcodeproj -scheme Locus -destination "id=$UDID" \
             -derivedDataPath dd -resultBundlePath Result.xcresult test-without-building > test.log 2>&1 \
-            || { grep -E "error:|Test Case .* failed" test.log | head -40 | sed 's/^/::error::/'; exit 1; }
+            || { grep -E "error:|Test Case .* failed" test.log | head -40 | sed 's/^/::error::/'; tail -100 test.log; exit 1; }
           grep -E "Test Case .* (passed|failed)|Executed" test.log
 
       - name: Collect screenshots
         if: always()
         run: |
           mkdir -p shots/raw
-          xcrun xcresulttool export attachments --path Result.xcresult --output-path shots/raw || true
+          if [ -d Result.xcresult ]; then
+            xcrun xcresulttool export attachments --path Result.xcresult --output-path shots/raw || true
+          fi
           python3 - <<'PY'
           import json, os, shutil
           manifest = "shots/raw/manifest.json"
           if os.path.exists(manifest):
               for test in json.load(open(manifest)):
                   for item in test.get("attachments", []):
-                      name = item.get("suggestedHumanReadableName", item["exportedFileName"]).split("_")[0]
-                      shutil.copy(os.path.join("shots/raw", item["exportedFileName"]), os.path.join("shots", name + ".png"))
+                      filename = item.get("exportedFileName")
+                      if not filename:
+                          continue
+                      name = item.get("suggestedHumanReadableName", filename).split("_")[0]
+                      source = os.path.join("shots/raw", filename)
+                      if os.path.exists(source):
+                          shutil.copy(source, os.path.join("shots", name + ".png"))
           PY
           rm -rf shots/raw
-          xcrun simctl ui "$UDID" appearance light
-          xcrun simctl terminate "$UDID" com.chrismack.locus || true
-          xcrun simctl launch "$UDID" com.chrismack.locus || true
-          sleep 6
-          xcrun simctl io "$UDID" screenshot shots/10-clair.png || true
-          ls -l shots
 
       - name: Publish screenshots on the ui-preview branch
-        if: always() && github.ref == 'refs/heads/calculatrice'
+        if: always()
         run: |
-          mv shots /tmp/shots
+          set -e
+          if ! compgen -G "shots/*.png" > /dev/null; then
+            echo "No UI screenshots were produced."
+            exit 0
+          fi
+          mkdir -p /tmp/locus-ui-shots
+          cp shots/*.png /tmp/locus-ui-shots/
           git checkout -q --orphan ui-preview
-          git rm -rq --cached .
-          cp /tmp/shots/*.png .
+          git rm -rq --cached . || true
+          cp /tmp/locus-ui-shots/*.png .
           git add ./*.png
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -qm "UI screenshots for $GITHUB_SHA"
