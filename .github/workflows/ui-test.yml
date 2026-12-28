@@ -51,8 +51,10 @@ jobs:
 
       - name: Boot an iPhone simulator
         run: |
-          xcrun simctl list devices available
-          UDID=$(xcrun simctl create uitest "iPhone 17")
+          xcrun simctl list devicetypes available
+          DEVICE_TYPE_ID=$(xcrun simctl list devicetypes available | grep -m1 'iPhone 17 (' | sed -E 's/.*\\(([^)]+)\\).*/\\1/')
+          test -n "$DEVICE_TYPE_ID"
+          UDID=$(xcrun simctl create "Locus UI Test" "$DEVICE_TYPE_ID")
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           echo "UDID=$UDID" >> "$GITHUB_ENV"
