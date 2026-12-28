@@ -7,12 +7,6 @@ on:
 permissions:
   contents: write
 
-# Do not cancel a running test job when a follow-up commit is pushed.
-# The workflow no longer pushes generated project files back to this branch.
-concurrency:
-  group: ui-tests-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   core:
     runs-on: ubuntu-24.04
