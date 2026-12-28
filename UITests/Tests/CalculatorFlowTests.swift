@@ -89,14 +89,14 @@ final class CalculatorFlowTests: XCTestCase {
         XCTAssertEqual(display, "42")
         capture("02-resultat")
 
-        selectMode("scientifique")
+        selectMode("scientific")
         app.buttons["key-clear"].tap()
         tap("9")
         app.buttons["key-sqrt"].tap()
         XCTAssertEqual(app.staticTexts["display-secondary"].label, "3")
         capture("03-scientifique")
 
-        selectMode("convertir")
+        selectMode("convert")
         XCTAssertTrue(app.staticTexts["convert-output"].waitForExistence(timeout: 5))
         capture("04-convertir")
 
