@@ -1,0 +1,18 @@
+Application, 0x1071577a0, pid: 39811, label: 'Calculatrice' <App element pid: 39811>
+  Window (Main), 0x107159b40, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 39811, elementOrHash.elementID: 4411507744.3>
+    Other, 0x107158cc0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 39811, elementOrHash.elementID: 4411437808.4>
+      Other, 0x1071588a0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 39811, elementOrHash.elementID: 4411578352.5>
+        Other, 0x1071590e0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 39811, elementOrHash.elementID: 4410346912.6>
+          Other, 0x107159500, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 39811, elementOrHash.elementID: 4413767328.7>
+            Button, 0x107157c00, {{14.0, 70.0}, {40.0, 32.0}}, identifier: 'history-button', label: 'Historique' <AX element pid: 39811, elementOrHash.elementID: 4413753392.8>
+            SegmentedControl, 0x10715a180, {{64.0, 70.7}, {324.0, 31.0}} <AX element pid: 39811, elementOrHash.elementID: 4413616816.9>
+              Button, 0x10715a2a0, {{64.0, 70.7}, {81.0, 32.0}}, label: 'Standard' <AX element pid: 39811, elementOrHash.elementID: 4411509664.14>
+              Button, 0x10715a3c0, {{145.0, 70.7}, {81.0, 32.0}}, label: 'Scientifique' <AX element pid: 39811, elementOrHash.elementID: 4413656576.15>
+              Button, 0x10715a4e0, {{226.0, 70.7}, {81.0, 32.0}}, label: 'Convertir' <AX element pid: 39811, elementOrHash.elementID: 4410350240.16>
+              Button, 0x10715a600, {{307.0, 70.7}, {81.0, 32.0}}, label: 'Notes', Selected <AX element pid: 39811, elementOrHash.elementID: 4410355040.17>
+            Image, 0x10715a720, {{177.7, 368.7}, {47.0, 43.3}}, identifier: 'note.text', label: 'Notes' <AX element pid: 39811, elementOrHash.elementID: 4413761600.10>
+            StaticText, 0x10715a840, {{136.3, 368.7}, {129.3, 87.8}}, label: 'Aucune note' <AX element pid: 39811, elementOrHash.elementID: 4413763056.11>
+            StaticText, 0x10715a960, {{51.0, 459.5}, {300.0, 38.0}}, label: 'Une ligne par calcul. « loyer = 800 » définit une valeur réutilisable.' <AX element pid: 39811, elementOrHash.elementID: 4413764160.12>
+            Button, 0x10715aa80, {{14.0, 780.7}, {374.0, 51.3}}, identifier: 'new-note', label: 'Nouvelle note' <AX element pid: 39811, elementOrHash.elementID: 4413766480.13>
+              Image, 0x10715aba0, {{137.3, 796.7}, {18.0, 18.0}}, identifier: 'square.and.pencil', label: 'Compose' <AX element pid: 39811, elementOrHash.elementID: 4413764592.18>
+              StaticText, 0x10715acc0, {{14.0, 780.7}, {374.0, 51.3}}, label: 'Nouvelle note' <AX element pid: 39811, elementOrHash.elementID: 4413766048.19>

@@ -1,0 +1,4 @@
+Query chain:
+ →Find: Target Application 'com.chrismack.locus'
+  ↪︎Find: Descendants matching type Button
+    ↪︎Find: Elements matching predicate '"key-1" IN identifiers'
