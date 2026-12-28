@@ -10,7 +10,7 @@ final class CalculatorFlowTests: XCTestCase {
         app.launchArguments = ["-locus.setupComplete", "<true/>"]
         app.launch()
         XCTAssertTrue(app.buttons["key-1"].waitForExistence(timeout: 20), "the app opens on the calculator")
-        selectMode("standard")
+        selectMode("basic")
     }
 
     private func selectMode(_ mode: String) {
@@ -100,7 +100,7 @@ final class CalculatorFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["convert-output"].waitForExistence(timeout: 5))
         capture("04-convertir")
 
-        selectMode("notes")
+        selectMode("math-notes")
         app.buttons["new-note"].tap()
         let editor = app.textViews["note-editor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
@@ -110,7 +110,7 @@ final class CalculatorFlowTests: XCTestCase {
         capture("07-note")
         app.buttons["OK"].tap()
 
-        selectMode("standard")
+        selectMode("basic")
         app.buttons["history-button"].tap()
         let entry = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "7 × 6")).firstMatch

@@ -2,19 +2,28 @@ import SwiftUI
 import UIKit
 
 enum CalcMode: String, CaseIterable, Identifiable {
-    case standard = "Standard"
+    case standard = "Élémentaire"
     case scientific = "Scientifique"
+    case notes = "Notes mathématiques"
     case convert = "Convertir"
-    case notes = "Notes"
 
     var id: String { rawValue }
+
+    var accessibilityID: String {
+        switch self {
+        case .standard: return "basic"
+        case .scientific: return "scientific"
+        case .notes: return "math-notes"
+        case .convert: return "convert"
+        }
+    }
 
     var symbol: String {
         switch self {
         case .standard: return "plus.forwardslash.minus"
         case .scientific: return "function"
-        case .convert: return "arrow.left.arrow.right"
         case .notes: return "pencil.and.outline"
+        case .convert: return "arrow.left.arrow.right"
         }
     }
 }
@@ -82,7 +91,7 @@ struct CalculatorView: View {
                             }
                         }
                     }
-                    .accessibilityIdentifier("mode-\(option.id.lowercased())")
+                    .accessibilityIdentifier("mode-\(option.accessibilityID)")
                 }
             } label: {
                 Image(systemName: "calculator")
