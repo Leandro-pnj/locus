@@ -1,0 +1,88 @@
+name: UI tests (simulator)
+on:
+  workflow_dispatch:
+  push:
+    branches: [calculatrice]
+
+permissions:
+  contents: write
+
+jobs:
+  ui:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Keep the committed Xcode project in sync
+        if: github.ref == 'refs/heads/calculatrice'
+        run: |
+          xcodegen generate
+          git add -A Locus.xcodeproj
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -qm "Regenerate Locus.xcodeproj"
+            git push -q origin HEAD:calculatrice
+          fi
+
+      - name: Boot an iPhone simulator
+        run: |
+          xcodegen generate --spec project-uitest.yml
+          UDID=$(xcrun simctl create uitest "iPhone 17")
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+
+      - name: Build for testing
+        run: |
+          xcodebuild -project LocusUITest.xcodeproj -scheme Locus -destination "id=$UDID" \
+            -derivedDataPath dd build-for-testing > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | head -40 | sed 's/^/::error::/'; exit 1; }
+
+      - name: Run UI tests
+        run: |
+          xcrun simctl install "$UDID" dd/Build/Products/Debug-iphonesimulator/Locus.app
+          xcrun simctl privacy "$UDID" grant location-always com.chrismack.locus
+          xcodebuild -project LocusUITest.xcodeproj -scheme Locus -destination "id=$UDID" \
+            -derivedDataPath dd -resultBundlePath Result.xcresult test-without-building > test.log 2>&1 \
+            || { grep -E "error:|Test Case .* failed" test.log | head -40 | sed 's/^/::error::/'; exit 1; }
+          grep -E "Test Case .* (passed|failed)|Executed" test.log
+
+      - name: Collect screenshots
+        if: always()
+        run: |
+          mkdir -p shots/raw
+          xcrun xcresulttool export attachments --path Result.xcresult --output-path shots/raw || true
+          python3 - <<'PY'
+          import json, os, shutil
+          manifest = "shots/raw/manifest.json"
+          if os.path.exists(manifest):
+              for test in json.load(open(manifest)):
+                  for item in test.get("attachments", []):
+                      name = item.get("suggestedHumanReadableName", item["exportedFileName"]).split("_")[0]
+                      shutil.copy(os.path.join("shots/raw", item["exportedFileName"]), os.path.join("shots", name + ".png"))
+          PY
+          rm -rf shots/raw
+          xcrun simctl ui "$UDID" appearance light
+          xcrun simctl terminate "$UDID" com.chrismack.locus || true
+          xcrun simctl launch "$UDID" com.chrismack.locus || true
+          sleep 6
+          xcrun simctl io "$UDID" screenshot shots/10-clair.png || true
+          ls -l shots
+
+      - name: Publish screenshots on the ui-preview branch
+        if: always() && github.ref == 'refs/heads/calculatrice'
+        run: |
+          mv shots /tmp/shots
+          git checkout -q --orphan ui-preview
+          git rm -rq --cached .
+          cp /tmp/shots/*.png .
+          git add ./*.png
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "UI screenshots for $GITHUB_SHA"
+          git push -qf origin ui-preview
