@@ -25,8 +25,6 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 45
     env:
-      HOMEBREW_NO_AUTO_UPDATE: "1"
-      HOMEBREW_NO_INSTALL_CLEANUP: "1"
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
@@ -36,13 +34,22 @@ jobs:
           xcodebuild -version
           echo "05e6f58f082ee9f866a60763debe9b016e003005d424ac227b8d459686a2b575  Vendor/idevice/libidevice_ffi.a" | shasum -a 256 -c -
 
-      - name: Install XcodeGen and generate Xcode project
+      - name: Install verified XcodeGen release
+        env:
+          XCODEGEN_VERSION: "2.49.1"
+          XCODEGEN_SHA256: "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b"
         run: |
-          if ! command -v xcodegen >/dev/null 2>&1; then
-            brew install --quiet xcodegen
-          fi
-          xcodegen --version
-          xcodegen generate
+          curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 2 \
+            --output "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          chmod +x "$RUNNER_TEMP/xcodegen/bin/xcodegen"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" --version
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+      
+      - name: Generate Xcode project
+        run: xcodegen generate
 
       - name: Build for iPhone (unsigned)
         run: |
