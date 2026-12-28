@@ -2,7 +2,7 @@ name: Build unsigned IPA
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, calculatrice]
 
 jobs:
   build:
@@ -41,6 +41,7 @@ jobs:
           mkdir Payload
           cp -R "$APP" Payload/
           zip -qry Locus-unsigned.ipa Payload
+          unzip -t Locus-unsigned.ipa
 
       - uses: actions/upload-artifact@v7
         with:
